@@ -88,11 +88,14 @@ jobs:
           sha=$(gh api "repos/$upstream/commits/$tag" -q .sha)
           pre=$(gh api "repos/$upstream/releases/tags/$tag" -q .prerelease 2>/dev/null || echo false)
           # The craft-fonts commit the app's own release pins, else the shared release workflow's default.
-          wf=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$upstream/contents/.github/workflows/release.yml?ref=$tag" 2>/dev/null || true)
-          fonts=$(printf '%s\n' "$wf" | sed -n 's/^[[:space:]]*craft-fonts-ref:[[:space:]]*"\{0,1\}\([0-9a-f]\{40\}\).*/\1/p' | head -1)
+          # Both workflows are read from files: piped from a shell variable, a long one broke the
+          # pipe when the reader stopped early, which pipefail turned into a failed run.
+          wf="$RUNNER_TEMP/app-release.yml"; shared="$RUNNER_TEMP/shared-release.yml"
+          gh api -H 'Accept: application/vnd.github.raw' "repos/$upstream/contents/.github/workflows/release.yml?ref=$tag" >"$wf" 2>/dev/null || : >"$wf"
+          fonts=$(sed -n 's/^[[:space:]]*craft-fonts-ref:[[:space:]]*"\{0,1\}\([0-9a-f]\{40\}\).*/\1/p' "$wf" | sed -n 1p)
           if [ -z "$fonts" ]; then
-            shared=$(gh api -H 'Accept: application/vnd.github.raw' "repos/storytold/craft-common-actions/contents/.github/workflows/release.yml")
-            fonts=$(printf '%s\n' "$shared" | awk '/^ *craft-fonts-ref:$/ {f=1} f && /default:/ {gsub(/[" ]/, "", $2); print $2; exit}')
+            gh api -H 'Accept: application/vnd.github.raw' "repos/storytold/craft-common-actions/contents/.github/workflows/release.yml" >"$shared"
+            fonts=$(awk '/^ *craft-fonts-ref:$/ {f=1} f && /default:/ && !done {gsub(/[" ]/, "", $2); print $2; done=1}' "$shared")
           fi
           [[ "$fonts" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::couldn't find the craft-fonts commit ('$fonts')"; exit 1; }
           { echo "build=true"; echo "tag=$tag"; echo "version=${tag#v}"; echo "sha=$sha"; echo "prerelease=$pre"; echo "fonts=$fonts"; } >>"$GITHUB_OUTPUT"

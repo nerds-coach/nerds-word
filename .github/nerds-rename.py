@@ -481,7 +481,8 @@ def rename_install_policy(text):
 
 
 def rename_macos_script(text):
-    """package.sh and the DMG layout script: the bundle name (X.app) and the volume name ("X");
+    """The Mac packaging scripts (package.sh, dmg.sh and the others beside them) and the DMG
+    layout script: the bundle name (X.app) and the volume name ("X", or -volname X unquoted);
     the executable (Contents/MacOS/X), icon file and work files keep their names."""
     def one(m):
         name, after = m.group(0), text[m.end():m.end() + 4]
@@ -490,6 +491,8 @@ def rename_macos_script(text):
             return NAMES[name]
         if before == '"' and text[m.end():m.end() + 1] == '"':
             return NAMES[name]
+        if text[max(0, m.start() - 9):m.start()] == "-volname " and not (text[m.end():m.end() + 1].isalnum()):
+            return '"' + NAMES[name] + '"'
         return name
     return NAME_RE.sub(one, text)
 
@@ -582,7 +585,7 @@ def main(argv):
             edit(root, rel, rename_install_policy, "win")
     for rel in git_files(root, "packaging/macos/*.plist.in", "packaging/macos/Info.plist"):
         edit(root, rel, rename_plist, "mac")
-    for rel in git_files(root, "packaging/macos/package.sh", "packaging/macos/dmg/generate.py"):
+    for rel in git_files(root, "packaging/macos/*.sh", "packaging/macos/dmg/generate.py"):
         edit(root, rel, rename_macos_script, "mac")
 
     # Exact replacements and brand files for this app.
