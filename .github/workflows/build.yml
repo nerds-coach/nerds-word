@@ -265,6 +265,17 @@ jobs:
         with:
           toolchain: stable
           targets: aarch64-apple-darwin, x86_64-apple-darwin
+      # An app that pins its own Rust release (rust-toolchain.toml) builds with that one, not the
+      # stable release above, so both Mac targets are added to it too; without the Intel target
+      # the universal build stops at its first crate.
+      - name: Mac targets for the app's own Rust release
+        run: |
+          ch=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml 2>/dev/null || true)
+          if [ -n "$ch" ]; then
+            rustup toolchain install "$ch" --target aarch64-apple-darwin,x86_64-apple-darwin
+          fi
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustc -vV
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: release-macos-universal
