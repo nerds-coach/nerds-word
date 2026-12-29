@@ -219,7 +219,9 @@ jobs:
     name: macOS universal
     needs: plan
     if: needs.plan.outputs.build == 'true' && inputs.from_run == ''
-    runs-on: macos-15
+    # GitHub's current Mac machines (as upstream's nightly Mac builds use): free macOS 15 machines
+    # were often not handed out within GitHub's 15 minutes, cancelling the build.
+    runs-on: macos-latest
     timeout-minutes: 300
     permissions:
       contents: write
