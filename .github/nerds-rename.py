@@ -460,13 +460,21 @@ def rename_powershell(text):
     as they do in the installer."""
     text = rename_publisher(text)
 
-    def one(m):
-        q = m.group(0)
-        body = q[1:-1]
-        if body in NAMES or "RegisteredApplications" in body:
-            return q
-        return q[0] + rename_text(body, (".lnk",)) + q[-1]
-    return "\n".join(line if line.lstrip().startswith("#") else PS_STRING.sub(one, line) for line in text.split("\n"))
+    def line_of(line):
+        # The executable's VERSIONINFO ProductName carries the NERDS name, so a check of it
+        # ($productName -cne 'VectorCraft') compares with the NERDS name too.
+        product = "productname" in line.lower()
+
+        def one(m):
+            q = m.group(0)
+            body = q[1:-1]
+            if body in NAMES and product:
+                return q[0] + NAMES[body] + q[-1]
+            if body in NAMES or "RegisteredApplications" in body:
+                return q
+            return q[0] + rename_text(body, (".lnk",)) + q[-1]
+        return PS_STRING.sub(one, line)
+    return "\n".join(line if line.lstrip().startswith("#") else line_of(line) for line in text.split("\n"))
 
 
 def rename_install_policy(text):
