@@ -16,7 +16,9 @@ name: Build
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    # Every 6 hours; each NERDS app at its own time, so their Mac builds don't all wait for a
+    # free machine at once.
+    - cron: "43 3,9,15,21 * * *"
   workflow_dispatch:
     inputs:
       force:
