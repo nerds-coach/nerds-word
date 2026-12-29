@@ -299,6 +299,9 @@ jobs:
           { echo "VERSION=$VERSION"; echo "BUILD_DATE=$date"; echo "BUILD_SHA=$SHA"
             echo "${up}_VERSION=$VERSION"; echo "${up}_BUILD_DATE=$date"; echo "${up}_BUILD_SHA=$SHA"
             echo "CRAFT_FONTS_DIR=$GITHUB_WORKSPACE/craft-fonts"; echo "CRAFT_FONTS_REQUIRED=1"; } >>"$GITHUB_ENV"
+          # Mac-only build settings an app needs (nerds.json "mac_env"): PhotoCraft's universal
+          # build splits each crate into 16 codegen units, or it doesn't finish on a free machine.
+          jq -r '.mac_env // {} | to_entries[] | "\(.key)=\(.value)"' "$RUNNER_TEMP/nerds/nerds.json" | tee -a "$GITHUB_ENV"
       - name: Model files from the official release
         shell: bash
         env:
