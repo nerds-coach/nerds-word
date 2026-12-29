@@ -224,7 +224,9 @@ jobs:
     # GitHub's current Mac machines (as upstream's nightly Mac builds use): free macOS 15 machines
     # were often not handed out within GitHub's 15 minutes, cancelling the build.
     runs-on: macos-latest
-    timeout-minutes: 300
+    # GitHub's most: a first build on these machines, with nothing cached, takes PhotoCraft
+    # over four hours.
+    timeout-minutes: 360
     permissions:
       contents: write
     steps:
