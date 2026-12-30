@@ -488,21 +488,55 @@ def rename_install_policy(text):
     return json.dumps(policy, indent=2, ensure_ascii=False) + "\n"
 
 
-def rename_macos_script(text):
+def outside_quotes(text, pos):
+    """Whether pos, in a shell script, is outside quotes on its line. A $(...) opens a new,
+    unquoted context, even inside double quotes."""
+    stack = ["cmd"]
+    i = text.rfind("\n", 0, pos) + 1
+    while i < pos:
+        c, top = text[i], stack[-1]
+        if top == "sq":
+            if c == "'":
+                stack.pop()
+        elif c == "\\":
+            i += 2
+            continue
+        elif text.startswith("$(", i):
+            stack.append("sub")
+            i += 2
+            continue
+        elif top == "dq":
+            if c == '"':
+                stack.pop()
+        elif c == "'":
+            stack.append("sq")
+        elif c == '"':
+            stack.append("dq")
+        elif c == ")" and top == "sub":
+            stack.pop()
+        i += 1
+    return stack[-1] in ("cmd", "sub")
+
+
+def rename_macos_script(text, shell=True):
     """The Mac packaging scripts (package.sh, dmg.sh and the others beside them) and the DMG
     layout script: the bundle name (X.app) and the volume name ("X", or -volname X unquoted);
-    the executable (Contents/MacOS/X), icon file and work files keep their names."""
+    the executable (Contents/MacOS/X), icon file and work files keep their names. In a shell
+    script a renamed X.app outside quotes is quoted, as the NERDS name has a space."""
     def one(m):
         name, after = m.group(0), text[m.end():m.end() + 4]
         before = text[m.start() - 1] if m.start() else ""
         if after == ".app":
+            line_start = text.rfind("\n", 0, m.start()) + 1
+            if shell and not text[line_start:m.start()].lstrip().startswith("#") and outside_quotes(text, m.start()):
+                return '"' + NAMES[name] + '.app"' + "\0"  # \0 marks the .app to drop below
             return NAMES[name]
         if before == '"' and text[m.end():m.end() + 1] == '"':
             return NAMES[name]
         if text[max(0, m.start() - 9):m.start()] == "-volname " and not (text[m.end():m.end() + 1].isalnum()):
             return '"' + NAMES[name] + '"'
         return name
-    return NAME_RE.sub(one, text)
+    return NAME_RE.sub(one, text).replace('.app"\0.app', '.app"')
 
 
 # ---- driver ---------------------------------------------------------------------------------
@@ -594,7 +628,7 @@ def main(argv):
     for rel in git_files(root, "packaging/macos/*.plist.in", "packaging/macos/Info.plist"):
         edit(root, rel, rename_plist, "mac")
     for rel in git_files(root, "packaging/macos/*.sh", "packaging/macos/dmg/generate.py"):
-        edit(root, rel, rename_macos_script, "mac")
+        edit(root, rel, lambda t, sh=rel.endswith(".sh"): rename_macos_script(t, sh), "mac")
 
     # Exact replacements and brand files for this app.
     for p in cfg.get("patches", []):
